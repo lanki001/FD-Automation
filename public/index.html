@@ -1,0 +1,2201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IBILE MFB - Fixed Deposit Automation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.3s ease-out; }
+
+    /* ── Layout ── */
+    html, body {
+      height: 100%;
+      overflow: auto;
+    }
+    #app {
+      min-height: 100vh;
+    }
+    .app-outer {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+    /* Header card — shrinks to its natural height */
+    .app-header-card {
+      flex-shrink: 0;
+      margin-bottom: 24px;
+    }
+    /* Tab bar — shrinks to its natural height */
+    .app-tab-bar {
+      flex-shrink: 0;
+      margin-bottom: 24px;
+    }
+    /* Tab content — takes all remaining space and scrolls */
+    .tab-content-wrapper {
+      flex: 1;
+      min-height: 0;          /* crucial for flex children to shrink */
+      overflow: hidden;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px 0 rgba(0,0,0,.1), 0 1px 2px -1px rgba(0,0,0,.1);
+    }
+    .tab-content {
+      height: 100%;
+      overflow-y: auto;
+      background: white;
+      border-radius: 8px;
+      padding: 24px;
+      box-sizing: border-box;
+      /* Custom scrollbar */
+      scrollbar-width: thin;
+      scrollbar-color: #c7d2fe #f8fafc;
+    }
+    .tab-content::-webkit-scrollbar {
+      width: 6px;
+    }
+    .tab-content::-webkit-scrollbar-track {
+      background: #f8fafc;
+      border-radius: 99px;
+    }
+    .tab-content::-webkit-scrollbar-thumb {
+      background: #c7d2fe;
+      border-radius: 99px;
+    }
+    .tab-content::-webkit-scrollbar-thumb:hover {
+      background: #6366f1;
+    }
+    
+    /* Smooth tab content transitions */
+    .tab-content {
+      animation: tabFadeIn 0.2s ease-out;
+    }
+    
+    @keyframes tabFadeIn {
+      from { 
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to { 
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loading-spinner {
+      animation: spin 1s linear infinite;
+    }
+    
+    #loading-indicator {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 1000;
+      background: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      display: none;
+    }
+    
+    #loading-indicator.show {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .custom-alert-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      animation: fadeIn 0.2s ease-out;
+    }
+    
+    .custom-alert-overlay.show {
+      display: flex;
+    }
+    
+    .custom-alert-box {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+      width: 60%;
+      max-width: 600px;
+      max-height: 50vh;
+      overflow-y: auto;
+    }
+
+    @keyframes idleShake {
+      0%,100% { transform: translateX(0); }
+      20%      { transform: translateX(-6px); }
+      40%      { transform: translateX(6px); }
+      60%      { transform: translateX(-4px); }
+      80%      { transform: translateX(4px); }
+    }
+
+    @keyframes idleSlideIn {
+      from { opacity: 0; transform: translateY(-24px) scale(0.96); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ── Polished Select Dropdowns ── */
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236366f1' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      background-size: 16px;
+      padding-right: 40px !important;
+      cursor: pointer;
+      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+    }
+    select:hover {
+      border-color: #6366f1;
+      background-color: #fafafe;
+    }
+    select:focus {
+      border-color: #6366f1 !important;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
+      background-color: #fff;
+      outline: none;
+    }
+    select option {
+      padding: 8px 12px;
+      font-weight: 500;
+      color: #1e293b;
+    }
+    select option:checked {
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: white;
+    }
+
+    /* ── Polished Date Inputs ── */
+    input[type="date"] {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236366f1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'%3E%3C/rect%3E%3Cline x1='16' y1='2' x2='16' y2='6'%3E%3C/line%3E%3Cline x1='8' y1='2' x2='8' y2='6'%3E%3C/line%3E%3Cline x1='3' y1='10' x2='21' y2='10'%3E%3C/line%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      background-size: 16px;
+      cursor: pointer;
+      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+      color: #1e293b;
+    }
+    input[type="date"]:hover {
+      border-color: #6366f1;
+      background-color: #fafafe;
+    }
+    input[type="date"]:focus {
+      border-color: #6366f1 !important;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
+      background-color: #fff;
+      outline: none;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      opacity: 0;
+      width: 28px;
+      height: 28px;
+      cursor: pointer;
+      position: absolute;
+      right: 8px;
+    }
+    input[type="date"] {
+      position: relative;
+    }
+
+    /* ── Search Card Collapse ── */
+    .search-card-details {
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height 0.35s ease, opacity 0.3s ease, margin-top 0.3s ease;
+      opacity: 0;
+      margin-top: 0;
+    }
+    .search-card-details.expanded {
+      max-height: 600px;
+      opacity: 1;
+      margin-top: 12px;
+    }
+    .collapse-arrow {
+      transition: transform 0.3s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #f1f5f9;
+      cursor: pointer;
+      border: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+    .collapse-arrow:hover {
+      background: #e0e7ff;
+      border-color: #6366f1;
+    }
+    .collapse-arrow svg {
+      transition: transform 0.3s ease;
+    }
+    .collapse-arrow.open svg {
+      transform: rotate(180deg);
+    }
+    /* Chrome/Edge date text color */
+    input[type="date"]:not(:valid) {
+      color: #9ca3af;
+    }
+
+    /* ── Calendar popup styling (where browser allows) ── */
+    ::-webkit-datetime-edit { color: #1e293b; font-weight: 500; }
+    ::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+    ::-webkit-datetime-edit-text { color: #6366f1; padding: 0 2px; }
+    ::-webkit-datetime-edit-month-field,
+    ::-webkit-datetime-edit-day-field,
+    ::-webkit-datetime-edit-year-field {
+      color: #1e293b;
+      font-weight: 600;
+    }
+    ::-webkit-datetime-edit-month-field:focus,
+    ::-webkit-datetime-edit-day-field:focus,
+    ::-webkit-datetime-edit-year-field:focus {
+      background: #6366f1;
+      color: white;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+  <div id="loading-indicator">
+    <svg class="loading-spinner h-5 w-5 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+    </svg>
+    <span class="text-sm font-medium text-gray-700">Loading...</span>
+  </div>
+  
+  <!-- Idle Timeout Popup — full-screen blur + top-center rectangular box -->
+  <div id="idle-overlay" style="display:none;position:fixed;inset:0;z-index:99999;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);background:rgba(15,23,42,0.45);">
+    <div style="position:absolute;top:40px;left:50%;transform:translateX(-50%);width:480px;max-width:calc(100vw - 32px);background:white;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,0.3);overflow:hidden;animation:idleSlideIn 0.35s cubic-bezier(0.34,1.56,0.64,1);">
+      <!-- Header bar -->
+      <div style="background:linear-gradient(135deg,#15803d,#16a34a);padding:16px 24px;display:flex;align-items:center;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:20px;">&#x23F1;</span>
+          <div>
+            <div style="color:white;font-size:15px;font-weight:700;letter-spacing:0.01em;">Session Expiring</div>
+            <div style="color:rgba(255,255,255,0.75);font-size:12px;margin-top:1px;">Your session has been idle for too long</div>
+          </div>
+        </div>
+        <strong id="idle-countdown" style="color:white;font-size:18px;font-weight:800;background:rgba(0,0,0,0.25);padding:4px 12px;border-radius:6px;letter-spacing:0.05em;">2:00</strong>
+      </div>
+      <!-- Body -->
+      <div style="padding:24px;">
+        <p style="color:#475569;font-size:14px;margin:0 0 18px;line-height:1.6;">
+          You've been inactive. Please re-enter your password to continue your session, or logout if you're done.
+        </p>
+        <label style="display:block;font-size:11px;font-weight:700;color:#374151;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em;">Password</label>
+        <div style="position:relative;margin-bottom:10px;">
+          <input type="password" id="idle-password-input" placeholder="Enter your password"
+            style="width:100%;padding:11px 42px 11px 14px;border:1.5px solid #e2e8f0;border-radius:7px;font-size:14px;box-sizing:border-box;outline:none;transition:border-color 0.2s,box-shadow 0.2s;color:#1e293b;"
+            onfocus="this.style.borderColor='#16a34a';this.style.boxShadow='0 0 0 3px rgba(22,163,74,0.15)'"
+            onblur="this.style.borderColor='#e2e8f0';this.style.boxShadow='none'">
+          <button type="button" onclick="IdleTimer.toggleIdlePassword()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#94a3b8;font-size:16px;padding:0;line-height:1;" id="idle-eye-btn">&#x1F441;</button>
+        </div>
+        <div id="idle-error" style="display:none;color:#dc2626;font-size:13px;margin-bottom:12px;padding:8px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;"></div>
+        <div style="display:flex;gap:10px;margin-top:4px;">
+          <button onclick="IdleTimer.reAuthenticate()" id="idle-continue-btn"
+            style="flex:1;padding:11px 16px;background:linear-gradient(135deg,#15803d,#16a34a);color:white;border:none;border-radius:7px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity 0.2s;"
+            onmouseover="this.style.opacity=0.88" onmouseout="this.style.opacity=1">
+            Continue Working
+          </button>
+          <button onclick="IdleTimer.forceLogout()"
+            style="padding:11px 18px;background:white;color:#64748b;border:1.5px solid #e2e8f0;border-radius:7px;font-size:14px;font-weight:500;cursor:pointer;transition:border-color 0.2s,color 0.2s;"
+            onmouseover="this.style.borderColor='#ef4444';this.style.color='#ef4444'" onmouseout="this.style.borderColor='#e2e8f0';this.style.color='#64748b'">
+            Logout
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="custom-alert-overlay" class="custom-alert-overlay">
+    <div class="custom-alert-box">
+      <div class="p-6 border-b">
+        <h3 id="alert-title" class="text-xl font-bold text-gray-900"></h3>
+      </div>
+      <div class="p-6">
+        <p id="alert-message" class="text-gray-700 whitespace-pre-line"></p>
+      </div>
+      <div class="p-6 pt-0 flex justify-end">
+        <button id="alert-close-btn" class="px-6 py-2 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700">
+          OK
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Liquidation Confirmation Modal -->
+  <div id="liquidate-modal" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.5);backdrop-filter:blur(4px);">
+    <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:460px;max-width:calc(100vw - 32px);background:white;border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,0.25);overflow:hidden;">
+      <div style="background:linear-gradient(135deg,#8ee19a,#6bbc48);padding:18px 24px;display:flex;align-items:center;gap:12px;">
+        <span style="font-size:22px;"></span>
+        <div>
+          <div style="color:white;font-size:15px;font-weight:700;">Terminate Fixed Deposit?</div>
+        </div>
+      </div>
+      <div style="padding:24px;">
+        <p style="color:#374151;font-size:14px;line-height:1.7;margin:0 0 8px;">
+          You are about to liquidate the fixed deposit for:
+        </p>
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:14px 18px;margin-bottom:18px;">
+          <p id="liquidate-customer-name" style="font-size:16px;font-weight:700;color:#1e293b;margin:0 0 4px;"></p>
+          <p id="liquidate-customer-details" style="font-size:13px;color:#64748b;margin:0;"></p>
+        </div>
+        <p id="liquidate-warning-text" style="color:#64748b;font-size:13px;margin:0 0 20px;line-height:1.6;">
+          This will <strong>immediately stop</strong> all scheduled reminder and maturity emails for this deposit and mark it as <strong>Liquidated</strong>.
+        </p>
+        <div style="display:flex;gap:10px;">
+          <button id="liquidate-confirm-btn"
+            style="flex:1;padding:11px 16px;background:linear-gradient(135deg,#18d64e,#2b8b3c);color:white;border:none;border-radius:7px;font-size:14px;font-weight:600;cursor:pointer;"
+            onmouseover="this.style.opacity=0.88" onmouseout="this.style.opacity=1">
+            Yes, Liquidate Deposit
+          </button>
+          <button id="liquidate-cancel-btn"
+            style="padding:11px 20px;background:white;color:#64748b;border:1.5px solid #e2e8f0;border-radius:7px;font-size:14px;font-weight:500;cursor:pointer;">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Deposit Confirmation Modal -->
+  <div id="deposit-confirm-modal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.5);backdrop-filter:blur(4px);">
+    <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:500px;max-width:calc(100vw - 32px);max-height:90vh;background:white;border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,0.25);display:flex;flex-direction:column;overflow:hidden;">
+      <!-- Fixed header -->
+      <div style="background:linear-gradient(135deg,#4f46e5,#6366f1);padding:18px 24px;display:flex;align-items:center;gap:12px;flex-shrink:0;">
+        <span style="font-size:22px;"></span>
+        <div>
+          <div style="color:white;font-size:15px;font-weight:700;">Confirm Deposit Details</div>
+          <div style="color:rgba(255,255,255,0.8);font-size:12px;">Please review before proceeding</div>
+        </div>
+      </div>
+      <!-- Scrollable body -->
+      <div style="padding:24px;overflow-y:auto;flex:1;min-height:0;">
+        <div id="deposit-confirm-body" style="margin-bottom:20px;"></div>
+      </div>
+      <!-- Fixed footer buttons -->
+      <div style="padding:16px 24px;border-top:1px solid #f1f5f9;display:flex;gap:10px;flex-shrink:0;background:white;">
+        <button id="deposit-confirm-btn"
+          style="flex:1;padding:11px 16px;background:linear-gradient(135deg,#4f46e5,#6366f1);color:white;border:none;border-radius:7px;font-size:14px;font-weight:600;cursor:pointer;"
+          onmouseover="this.style.opacity=0.88" onmouseout="this.style.opacity=1">
+          Confirm & Submit
+        </button>
+        <button id="deposit-cancel-btn"
+          style="padding:11px 20px;background:white;color:#64748b;border:1.5px solid #e2e8f0;border-radius:7px;font-size:14px;font-weight:500;cursor:pointer;"
+          onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">
+          Go Back & Edit
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app"></div>
+
+  <script>
+    const API_URL = '/api';
+    // Toggle password visibility
+    const togglePasswordVisibility = (inputId, button) => {
+      const input = document.getElementById(inputId);
+      const eyeOpen = button.querySelector('.eye-open');
+      const eyeClosed = button.querySelector('.eye-closed');
+      
+      if (input.type === 'password') {
+        input.type = 'text';
+        eyeOpen.classList.add('hidden');
+        eyeClosed.classList.remove('hidden');
+      } else {
+        input.type = 'password';
+        eyeOpen.classList.remove('hidden');
+        eyeClosed.classList.add('hidden');
+      }
+    };
+
+    // Alert function
+    function showAlert(title, message) {
+      const overlay = document.getElementById('custom-alert-overlay');
+      const titleEl = document.getElementById('alert-title');
+      const messageEl = document.getElementById('alert-message');
+      const closeBtn = document.getElementById('alert-close-btn');
+      
+      titleEl.textContent = title;
+      messageEl.textContent = message;
+      overlay.classList.add('show');
+      
+      const closeHandler = () => {
+        overlay.classList.remove('show');
+        closeBtn.removeEventListener('click', closeHandler);
+      };
+      
+      closeBtn.addEventListener('click', closeHandler);
+    }
+
+
+    const Auth = {
+      getToken() {
+        return sessionStorage.getItem('auth_token');
+      },
+
+      setToken(token) {
+        sessionStorage.setItem('auth_token', token);
+      },
+
+      clearToken() {
+        sessionStorage.removeItem('auth_token');
+        sessionStorage.removeItem('user_data');
+      },
+
+      getUser() {
+        const userData = sessionStorage.getItem('user_data');
+        return userData ? JSON.parse(userData) : null;
+      },
+
+      setUser(user) {
+        sessionStorage.setItem('user_data', JSON.stringify(user));
+      },
+
+      isAuthenticated() {
+        return !!this.getToken();
+      },
+
+      async fetchWithAuth(url, options = {}) {
+        const token = this.getToken();
+        if (!token) {
+          throw new Error('Not authenticated');
+        }
+
+        const headers = {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+          ...options.headers
+        };
+
+        const response = await fetch(url, { ...options, headers });
+
+        if (response.status === 401) {
+          this.clearToken();
+          App.state.isAuthenticated = false;
+          App.render();
+          throw new Error('Session expired. Please login again.');
+        }
+
+        return response;
+      }
+    };
+
+    const App = {
+      state: {
+        isAuthenticated: Auth.isAuthenticated(),
+        currentUser: Auth.getUser(),
+        customers: [],
+        emailLogs: [],
+        stats: { totalCustomers: 0, totalDeposits: 0, totalEmails: 0 },
+        activeTab: 'dashboard',
+        searchQuery: '',
+        loading: false,
+        isSubmitting: false,
+        formData: {
+          name: '',
+          email: '',
+          phone: '',
+          address: '',
+          amount: '',
+          maturityDate: '',
+          rate: '7.5',
+          depositDate: new Date().toISOString().split('T')[0],
+          productType: '',
+          reinvestPrincipal: false,
+          reinvestBoth: false
+        },
+        loginForm: {
+          username: '',
+          password: ''
+        }, 
+        userFormData: {
+          username: '',
+          password: '',
+          email: '',
+          role: 'user'
+        },
+        users: [],
+        auditLogs: [],
+        inviteFormData: { name: '', email: '', role: 'user' },
+        exportFilters: { name: '', status: '', dateFrom: '', dateTo: '' },
+        pagination: {
+          dashboard: 1,
+          search: 1,
+          emails: 1,
+          auditLog: 1
+        },
+        pageSize: 10
+      },
+
+      formatNumber(value) {
+        if (!value) return '';
+        const num = value.toString().replace(/,/g, '');
+        if (isNaN(num)) return value;
+        return parseFloat(num).toLocaleString('en-US');
+      },
+
+      unformatNumber(value) {
+        return value.toString().replace(/,/g, '');
+      },
+
+      init() {
+        this.render();
+        if (this.state.isAuthenticated) {
+          this.loadData();
+        }
+        this.setupEventListeners();
+      },
+
+      async login() {
+        const { username, password } = this.state.loginForm;
+
+        if (!username || !password) {
+          showAlert('Missing Information', 'Please enter both username and password.');
+          return;
+        }
+
+        this.state.loading = true;
+        this.showLoadingIndicator();
+
+        try {
+          const response = await fetch(`${API_URL}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+          });
+
+          const result = await response.json();
+
+          if (!response.ok) {
+            throw new Error(result.error || 'Login failed');
+          }
+
+          Auth.setToken(result.token);
+          Auth.setUser(result.user);
+
+          this.state.isAuthenticated = true;
+          this.state.currentUser = result.user;
+          this.state.loginForm = { username: '', password: '' };
+
+          await this.loadData();
+        } catch (error) {
+          console.error('Login error:', error);
+          showAlert('Login Failed', error.message);
+        }
+
+        this.state.loading = false;
+        this.hideLoadingIndicator();
+        this.render();
+      },
+
+
+      async logout() {
+        try {
+          await Auth.fetchWithAuth(`${API_URL}/auth/logout`, {
+            method: 'POST'
+          });
+        } catch (error) {
+          console.error('Logout error:', error);
+        }
+
+        Auth.clearToken();
+        this.state.isAuthenticated = false;
+        this.state.currentUser = null;
+        this.state.customers = [];
+        this.state.emailLogs = [];
+        this.render();
+      },
+
+      async loadData() {
+  this.state.loading = true;
+  this.showLoadingIndicator();
+
+  try {
+    const [customers, emails, stats, users, auditLogs] = await Promise.all([
+      Auth.fetchWithAuth(`${API_URL}/customers`).then(r => r.json()),
+      Auth.fetchWithAuth(`${API_URL}/emails`).then(r => r.json()),
+      Auth.fetchWithAuth(`${API_URL}/stats`).then(r => r.json()),
+      this.state.currentUser?.role === 'admin' 
+        ? Auth.fetchWithAuth(`${API_URL}/admin/users`).then(r => r.json())
+        : Promise.resolve([]),
+      this.state.currentUser?.role === 'admin'
+        ? Auth.fetchWithAuth(`${API_URL}/audit-logs`).then(r => r.json())
+        : Promise.resolve([])
+    ]);
+
+    this.state.customers = customers;
+    this.state.emailLogs = emails;
+    this.state.stats = stats;
+    this.state.users = Array.isArray(users) ? users : [];
+    this.state.auditLogs = Array.isArray(auditLogs) ? auditLogs : [];
+    
+    console.log('Data loaded successfully:', {
+      customers: this.state.customers.length,
+      emails: this.state.emailLogs.length,
+      users: this.state.users.length,
+      currentUserRole: this.state.currentUser?.role
+    });
+  } catch (error) {
+    console.error('Error loading data:', error);
+    showAlert('Error', error.message);
+  }
+
+  this.state.loading = false;
+  this.hideLoadingIndicator();
+  this.render();
+},
+      async createDeposit() {
+        // Prevent multiple simultaneous submissions
+        if (this.state.isSubmitting) {
+          console.log('Already submitting, ignoring click');
+          return;
+        }
+
+        const { name, email, phone, address, amount, maturityDate, rate, depositDate, productType } = this.state.formData;
+
+        if (!name || !email || !phone || !amount || !depositDate || !maturityDate) {
+          showAlert('Missing Information', 'Please fill in all required fields marked with *.');
+          return;
+        }
+
+        if (!productType) {
+          showAlert('Missing Information', 'Please select a Product Type.');
+          return;
+        }
+
+        if (new Date(maturityDate) <= new Date(depositDate)) {
+          showAlert('Invalid Dates', 'Maturity date must be after the deposit date.');
+          return;
+        }
+
+        // Show confirmation modal
+        const tenureDays = Math.round((new Date(maturityDate) - new Date(depositDate)) / (1000 * 60 * 60 * 24));
+        const maturityAmount = this.calculateMaturityAmountFromDays(amount, rate, tenureDays);
+        const interest = (parseFloat(maturityAmount) - parseFloat(this.unformatNumber(amount))).toFixed(2);
+        const wht = (parseFloat(interest) * 0.10).toFixed(2);
+        const netInterest = (parseFloat(interest) - parseFloat(wht)).toFixed(2);
+
+        const fmt = (n) => parseFloat(n).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+        const row = (label, value, bold) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;">
+            <span style="font-size:13px;color:#64748b;">${label}</span>
+            <span style="font-size:13px;font-weight:${bold ? '700' : '500'};color:${bold ? '#1e293b' : '#374151'};">${value}</span>
+          </div>`;
+
+        document.getElementById('deposit-confirm-body').innerHTML = `
+          <div style="background:#f8fafc;border-radius:8px;padding:14px 18px;margin-bottom:16px;">
+            <p style="font-size:12px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em;margin:0 0 10px;">Customer</p>
+            ${row('Name', name)}
+            ${row('Product Type', this.state.formData.productType || 'Fixed Deposit')}
+            ${row('Email', email)}
+            ${row('Phone', phone)}
+            ${address ? row('Address', address) : ''}
+          </div>
+          <div style="background:#f8fafc;border-radius:8px;padding:14px 18px;margin-bottom:16px;">
+            <p style="font-size:12px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em;margin:0 0 10px;">Deposit</p>
+            ${row('Amount', '₦' + fmt(this.unformatNumber(amount)))}
+            ${row('Interest Rate', rate + '% p.a.')}
+            ${row('Deposit Date', fmtDate(depositDate))}
+            ${row('Maturity Date', fmtDate(maturityDate))}
+            ${row('Tenor', tenureDays + ' days')}
+          </div>
+          <div style="background:#eef2ff;border-radius:8px;padding:14px 18px;">
+            <p style="font-size:12px;font-weight:600;color:#6366f1;text-transform:uppercase;letter-spacing:0.05em;margin:0 0 10px;">Projected Returns</p>
+            ${row('Gross Interest', '₦' + fmt(interest))}
+            ${row('WHT (10%)', '₦' + fmt(wht))}
+            ${row('Net Interest', '₦' + fmt(netInterest))}
+            ${row('Total Payable at Maturity', '₦' + fmt(parseFloat(this.unformatNumber(amount)) + parseFloat(netInterest)), true)}
+          </div>
+        `;
+
+        const modal = document.getElementById('deposit-confirm-modal');
+        modal.style.display = 'block';
+
+        const close = () => { modal.style.display = 'none'; };
+
+        const onCancel = () => {
+          close();
+          document.getElementById('deposit-cancel-btn').removeEventListener('click', onCancel);
+          document.getElementById('deposit-confirm-btn').removeEventListener('click', onConfirm);
+        };
+
+        const onConfirm = async () => {
+          close();
+          document.getElementById('deposit-cancel-btn').removeEventListener('click', onCancel);
+          document.getElementById('deposit-confirm-btn').removeEventListener('click', onConfirm);
+
+          // Set submitting flag and loading state
+          this.state.isSubmitting = true;
+          this.state.loading = true;
+          this.showLoadingIndicator();
+          this.render();
+
+          try {
+            const response = await Auth.fetchWithAuth(`${API_URL}/deposits`, {
+              method: 'POST',
+              body: JSON.stringify({
+                ...this.state.formData,
+                amount: this.unformatNumber(this.state.formData.amount)
+              })
+            });
+
+            if (!response.ok) {
+              const errorData = await response.json();
+              throw new Error(errorData.error || `Server error: ${response.status}`);
+            }
+
+            const result = await response.json();
+
+            if (result.success) {
+              let title = 'Deposit Created Successfully!';
+              let message = `Customer ID: ${result.customerId}`;
+
+              if (result.pdfGenerated) {
+                message += '\n\nPDF Certificate Generated';
+              }
+
+              if (result.emailId) {
+                message += '\nEmail Sent Successfully!';
+              } else if (result.emailError) {
+                title = 'Deposit Created (Email Failed)';
+                message += '\n\nNote: Deposit created but email failed to send';
+                message += `\nReason: ${result.emailError}`;
+              }
+
+              showAlert(title, message);
+
+              this.state.formData = {
+                name: '',
+                email: '',
+                phone: '',
+                address: '',
+                amount: '',
+                maturityDate: '',
+                rate: '7.5',
+                depositDate: new Date().toISOString().split('T')[0],
+                productType: '',
+                reinvestPrincipal: false,
+                reinvestBoth: false
+              };
+
+              await this.loadData();
+            } else {
+              throw new Error(result.error || 'Unknown error occurred');
+            }
+          } catch (error) {
+            console.error('Error creating deposit:', error);
+            showAlert('Failed to Create Deposit', error.message);
+          } finally {
+            // Always reset flags in finally block
+            this.state.isSubmitting = false;
+            this.state.loading = false;
+            this.hideLoadingIndicator();
+            this.render();
+          }
+        };
+
+        document.getElementById('deposit-cancel-btn').addEventListener('click', onCancel);
+        document.getElementById('deposit-confirm-btn').addEventListener('click', onConfirm);
+      },
+
+      async createUser() {
+        const { username, password, email, role } = this.state.userFormData;
+
+        if (!username || !password || !email) {
+          showAlert('Missing Information', 'All fields are required');
+          return;
+        }
+
+        this.state.loading = true;
+        this.showLoadingIndicator();
+
+        try {
+          const response = await Auth.fetchWithAuth(`${API_URL}/admin/users`, {
+            method: 'POST',
+            body: JSON.stringify(this.state.userFormData)
+          });
+
+          const result = await response.json();
+
+          if (response.ok) {
+            showAlert('Success!', 'User created successfully');
+            this.state.userFormData = { username: '', password: '', email: '', role: 'user' };
+            await this.loadData();
+          } else {
+            showAlert('Error', result.error);
+          }
+        } catch (error) {
+          showAlert('Error', error.message);
+        }
+
+        this.state.loading = false;
+        this.hideLoadingIndicator();
+        this.render();
+      },
+
+      async deleteUser(userId) {
+        if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) return;
+
+        this.showLoadingIndicator();
+        try {
+          const response = await Auth.fetchWithAuth(`${API_URL}/admin/users/${userId}`, {
+            method: 'DELETE'
+          });
+
+          const result = await response.json();
+
+          if (response.ok) {
+            showAlert('Success', 'User deleted successfully');
+            await this.loadData();
+          } else {
+            showAlert('Error', result.error);
+          }
+        } catch (error) {
+          showAlert('Error', error.message);
+        }
+        this.hideLoadingIndicator();
+      },
+
+      async resetPassword(userId, username) {
+        if (!confirm(`Send a password reset link to the email on file for "${username}"?`)) return;
+
+        this.showLoadingIndicator();
+        try {
+          const response = await Auth.fetchWithAuth(`${API_URL}/admin/users/${userId}/reset-password`, {
+            method: 'POST',
+            body: JSON.stringify({})
+          });
+
+          const result = await response.json();
+
+          if (response.ok) {
+            showAlert('Success', `A password reset link has been sent to ${username}'s email. The link will expire in 48 hours.`);
+          } else {
+            showAlert('Error', result.error);
+          }
+        } catch (error) {
+          showAlert('Error', error.message);
+        }
+        this.hideLoadingIndicator();
+      },
+
+      showLiquidateModal(customerId, customerName, amount, maturityDate) {
+        const modal = document.getElementById('liquidate-modal');
+        document.getElementById('liquidate-customer-name').textContent = customerName;
+        document.getElementById('liquidate-customer-details').textContent =
+          `₦${parseFloat(amount).toLocaleString()} — Matures: ${new Date(maturityDate).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' })}`;
+
+        modal.style.display = 'block';
+
+        // Wire up buttons fresh each time (avoid stacking listeners)
+        const confirmBtn = document.getElementById('liquidate-confirm-btn');
+        const cancelBtn  = document.getElementById('liquidate-cancel-btn');
+
+        const close = () => { modal.style.display = 'none'; };
+
+        const onConfirm = () => {
+          close();
+          confirmBtn.removeEventListener('click', onConfirm);
+          cancelBtn.removeEventListener('click', onCancel);
+          this.liquidateDeposit(customerId, customerName);
+        };
+        const onCancel = () => {
+          close();
+          confirmBtn.removeEventListener('click', onConfirm);
+          cancelBtn.removeEventListener('click', onCancel);
+        };
+
+        confirmBtn.addEventListener('click', onConfirm);
+        cancelBtn.addEventListener('click', onCancel);
+      },
+
+      showDeleteDepositModal(customerId, customerName, amount, depositDate, status) {
+        // Reuse the liquidate modal structure but rewire it for delete
+        const modal = document.getElementById('liquidate-modal');
+        document.getElementById('liquidate-customer-name').textContent = customerName;
+        document.getElementById('liquidate-customer-details').textContent =
+          `₦${parseFloat(amount).toLocaleString()} — Deposited: ${new Date(depositDate).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' })} · Status: ${status}`;
+
+        // Swap header colour to red for destructive action
+        const header = modal.querySelector('div[style*="background:linear-gradient"]');
+        if (header) header.style.background = 'linear-gradient(135deg,#dc2626,#b91c1c)';
+
+        const titleEl = modal.querySelector('div[style*="font-weight:700"]');
+        if (titleEl) titleEl.textContent = 'Permanently Delete Deposit?';
+
+        const bodyP = modal.querySelector('p[style*="You are about to delete"]') ;
+        if (bodyP) bodyP.textContent = `You are about to permanently delete the deposit for ${customerName} :`;
+
+        const warningText = document.getElementById('liquidate-warning-text');
+        if (warningText) warningText.innerHTML = 'This will <strong>immediately stop</strong> all scheduled reminder and maturity emails for this deposit and mark it as <strong>Deleted</strong>.';
+
+        const confirmBtn = document.getElementById('liquidate-confirm-btn');
+        confirmBtn.textContent = 'Yes, Delete Permanently';
+        confirmBtn.style.background = 'linear-gradient(135deg,#dc2626,#b91c1c)';
+
+        modal.style.display = 'block';
+
+        const cancelBtn = document.getElementById('liquidate-cancel-btn');
+        const close = () => {
+          modal.style.display = 'none';
+          // Restore modal defaults for liquidate use
+          if (header) header.style.background = 'linear-gradient(135deg,#8ee19a,#6bbc48)';
+          if (titleEl) titleEl.textContent = 'Terminate Fixed Deposit?';
+          if (warningText) warningText.innerHTML = 'This will <strong>immediately stop</strong> all scheduled reminder and maturity emails for this deposit and mark it as <strong>Liquidated</strong>.';
+          confirmBtn.textContent = 'Yes, Liquidate Deposit';
+          confirmBtn.style.background = 'linear-gradient(135deg,#18d64e,#2b8b3c)';
+        };
+        const onConfirm = () => { close(); confirmBtn.removeEventListener('click', onConfirm); cancelBtn.removeEventListener('click', onCancel); this.deleteDeposit(customerId, customerName); };
+        const onCancel  = () => { close(); confirmBtn.removeEventListener('click', onConfirm); cancelBtn.removeEventListener('click', onCancel); };
+
+        confirmBtn.addEventListener('click', onConfirm);
+        cancelBtn.addEventListener('click', onCancel);
+      },
+
+      async deleteDeposit(customerId, customerName) {
+        this.showLoadingIndicator();
+        try {
+          const response = await Auth.fetchWithAuth(`${API_URL}/deposits/${customerId}`, { method: 'DELETE' });
+          const result = await response.json();
+          if (response.ok) {
+            showAlert('Deposit Deleted', `The deposit for "${customerName}" has been permanently deleted.`);
+            await this.loadData();
+          } else {
+            showAlert('Error', result.error || 'Failed to delete deposit.');
+          }
+        } catch (error) {
+          showAlert('Error', error.message);
+        }
+        this.hideLoadingIndicator();
+      },
+
+      async liquidateDeposit(customerId, customerName) {
+        this.showLoadingIndicator();
+        try {
+          const response = await Auth.fetchWithAuth(`${API_URL}/deposits/${customerId}/liquidate`, {
+            method: 'POST'
+          });
+          const result = await response.json();
+          if (response.ok) {
+            showAlert('Deposit Liquidated', `The fixed deposit for "${customerName}" has been terminated and all future emails have been cancelled.`);
+            await this.loadData();
+          } else {
+            showAlert('Error', result.error || 'Failed to liquidate deposit.');
+          }
+        } catch (error) {
+          showAlert('Error', error.message);
+        }
+        this.hideLoadingIndicator();
+      },
+
+      async exportData() {
+        const { name, status, dateFrom, dateTo } = this.state.exportFilters;
+        const params = new URLSearchParams();
+        if (name) params.set('name', name);
+        if (status) params.set('status', status);
+        if (dateFrom) params.set('dateFrom', dateFrom);
+        if (dateTo) params.set('dateTo', dateTo);
+        try {
+          const res = await Auth.fetchWithAuth(`${API_URL}/export/customers?${params.toString()}`);
+          if (!res.ok) throw new Error('Export failed');
+          const blob = await res.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = `IBILE_Deposits_${new Date().toISOString().split('T')[0]}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(blobUrl);
+        } catch(err) {
+          showAlert('Export Failed', err.message);
+        }
+      },
+
+      async inviteUser() {
+        const { name, email, role } = this.state.inviteFormData;
+        if (!name || !email) {
+          showAlert('Missing Info', 'Please enter the name and email of the person to invite.');
+          return;
+        }
+        this.state.loading = true;
+        this.showLoadingIndicator();
+        try {
+          const res = await Auth.fetchWithAuth(`${API_URL}/admin/invite-user`, {
+            method: 'POST',
+            body: JSON.stringify({ name, email, role })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            showAlert('Invitation Sent! ✉️', `An email was sent to ${email} with a link to set their password. The link expires in 48 hours.`);
+            this.state.inviteFormData = { name: '', email: '', role: 'user' };
+            this.render();
+          } else {
+            showAlert('Error', data.error);
+          }
+        } catch(err) {
+          showAlert('Error', err.message);
+        }
+        this.state.loading = false;
+        this.hideLoadingIndicator();
+      },
+
+      setupEventListeners() {
+        document.addEventListener('click', (e) => {
+          // Collapse arrow — use closest() so clicking the SVG inside also works
+          const arrowBtn = e.target.closest('[data-action="toggleSearchCard"]');
+          if (arrowBtn) {
+            const cardId = arrowBtn.dataset.cardId;
+            const details = document.getElementById(cardId);
+            if (details) {
+              const isOpen = details.classList.toggle('expanded');
+              arrowBtn.classList.toggle('open', isOpen);
+              arrowBtn.title = isOpen ? 'Hide details' : 'Show details';
+            }
+          }
+
+          if (e.target.dataset.action === 'goToPage') {
+            const page = parseInt(e.target.dataset.page);
+            const section = e.target.dataset.section;
+            if (!isNaN(page) && page >= 1) this.goToPage(section, page);
+          }
+          if (e.target.dataset.action === 'exportData') {
+            this.exportData();
+          }
+          if (e.target.dataset.action === 'inviteUser') {
+            this.inviteUser();
+          }
+          if (e.target.dataset.action === 'login') {
+            this.login();
+          }
+          if (e.target.dataset.action === 'logout') {
+            this.logout();
+          }
+          if (e.target.dataset.action === 'setTab') {
+            this.state.activeTab = e.target.dataset.tab;
+            this.updateTabContent();
+          }
+          if (e.target.dataset.action === 'createDeposit') {
+            this.createDeposit();
+          }
+          if (e.target.dataset.action === 'createUser') {
+            this.createUser();
+          }
+          if (e.target.dataset.action === 'deleteUser') {
+            this.deleteUser(e.target.dataset.userId);
+          }
+          if (e.target.dataset.action === 'resetPassword') {
+            this.resetPassword(e.target.dataset.userId, e.target.dataset.username);
+          }
+          if (e.target.dataset.action === 'deleteDeposit') {
+            this.showDeleteDepositModal(
+              e.target.dataset.customerId,
+              e.target.dataset.customerName,
+              e.target.dataset.customerAmount,
+              e.target.dataset.customerDeposit,
+              e.target.dataset.customerStatus
+            );
+          }
+          if (e.target.dataset.action === 'liquidate') {
+            this.showLiquidateModal(
+              e.target.dataset.customerId,
+              e.target.dataset.customerName,
+              e.target.dataset.customerAmount,
+              e.target.dataset.customerMaturity
+            );
+          }
+          if (e.target.dataset.action === 'downloadPdf') {
+            const customerId = e.target.dataset.customerId;
+            const btn = e.target;
+            btn.textContent = '⏳ Downloading...';
+            btn.disabled = true;
+            Auth.fetchWithAuth(`${API_URL}/download/${customerId}`)
+              .then(res => {
+                if (!res.ok) throw new Error('PDF not found on server');
+                return res.blob();
+              })
+              .then(blob => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `FD_Certificate_${customerId}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+              })
+              .catch(err => showAlert('Download Failed', err.message))
+              .finally(() => {
+                btn.textContent = '⬇ Download PDF';
+                btn.disabled = false;
+              });
+          }
+        });
+
+        document.addEventListener('input', (e) => {
+          if (e.target.dataset.exportFilter) {
+            this.state.exportFilters[e.target.dataset.exportFilter] = e.target.value;
+          }
+          if (e.target.dataset.inviteField) {
+            this.state.inviteFormData[e.target.dataset.inviteField] = e.target.value;
+          }
+          if (e.target.dataset.loginField) {
+            this.state.loginForm[e.target.dataset.loginField] = e.target.value;
+          }
+          if (e.target.dataset.field) {
+            if (e.target.dataset.field === 'amount') {
+              const rawValue = this.unformatNumber(e.target.value);
+              this.state.formData.amount = rawValue;
+              e.target.value = this.formatNumber(rawValue);
+            } else if (e.target.type === 'checkbox') {
+              // Handle mutually exclusive checkboxes for reinvestment
+              if (e.target.dataset.field === 'reinvestPrincipal' && e.target.checked) {
+                this.state.formData.reinvestPrincipal = true;
+                this.state.formData.reinvestBoth = false;
+                // Uncheck the other checkbox directly without re-rendering
+                const otherCheckbox = document.querySelector('[data-field="reinvestBoth"]');
+                if (otherCheckbox) otherCheckbox.checked = false;
+              } else if (e.target.dataset.field === 'reinvestBoth' && e.target.checked) {
+                this.state.formData.reinvestBoth = true;
+                this.state.formData.reinvestPrincipal = false;
+                // Uncheck the other checkbox directly without re-rendering
+                const otherCheckbox = document.querySelector('[data-field="reinvestPrincipal"]');
+                if (otherCheckbox) otherCheckbox.checked = false;
+              } else {
+                this.state.formData[e.target.dataset.field] = e.target.checked;
+              }
+            } else {
+              this.state.formData[e.target.dataset.field] = e.target.value;
+            }
+            this.updateMaturityDisplay();
+          }
+          
+          if (e.target.dataset.userField) {
+            this.state.userFormData[e.target.dataset.userField] = e.target.value;
+          }
+
+          if (e.target.dataset.action === 'search') {
+            this.state.searchQuery = e.target.value;
+            this.state.pagination.search = 1; // reset to first page on new search
+            this.updateSearchResults();
+          }
+        }); // Add this closing brace
+
+        document.addEventListener('keypress', (e) => {
+          if (e.key === 'Enter' && e.target.dataset.loginField) {
+            this.login();
+          }
+          // Enter on idle re-auth popup
+          if (e.key === 'Enter' && e.target.id === 'idle-password-input') {
+            IdleTimer.reAuthenticate();
+          }
+        });
+      },
+
+     updateMaturityDisplay() {
+  const { amount, rate, maturityDate, depositDate } = this.state.formData;
+  
+  if (amount && rate && maturityDate && depositDate) {
+    const tenureDays = Math.round((new Date(maturityDate) - new Date(depositDate)) / (1000 * 60 * 60 * 24));
+    if (tenureDays <= 0) {
+      const displayEl = document.getElementById('maturity-display');
+      if (displayEl) displayEl.innerHTML = `<div class="p-4 bg-red-50 rounded-lg"><p class="text-sm text-red-600">⚠️ Maturity date must be after deposit date.</p></div>`;
+      return;
+    }
+    const maturityAmount = this.calculateMaturityAmountFromDays(amount, rate, tenureDays);
+    const interest = (parseFloat(maturityAmount) - parseFloat(this.unformatNumber(amount))).toFixed(2);
+    
+    const displayEl = document.getElementById('maturity-display');
+    if (displayEl) {
+      displayEl.innerHTML = `
+        <div class="p-4 bg-green-50 border border-green-200 rounded-lg space-y-1">
+          <p class="text-sm text-gray-600">Tenure: <strong>${tenureDays} days</strong></p>
+          <p class="text-sm text-gray-600">Interest Earned: <strong>₦${this.formatNumber(interest)}</strong></p>
+          <p class="text-sm text-gray-800 font-semibold">Maturity Amount: <strong class="text-green-700">₦${this.formatNumber(maturityAmount)}</strong></p>
+        </div>
+      `;
+    }
+  } else {
+    const displayEl = document.getElementById('maturity-display');
+    if (displayEl) displayEl.innerHTML = '';
+  }
+},
+
+calculateMaturityAmountFromDays(amount, rate, tenureDays) {
+  const principal = parseFloat(this.unformatNumber(amount));
+  const r = parseFloat(rate) / 100;
+  const t = tenureDays / 365;
+  return (principal * (1 + r * t)).toFixed(2);
+},
+
+calculateMaturityAmount(amount, rate, tenure) {
+  const principal = parseFloat(this.unformatNumber(amount));
+  const r = parseFloat(rate) / 100;
+  const t = parseInt(tenure) / 365;
+  return (principal * (1 + r * t)).toFixed(2);
+},
+
+calculateMaturityDate(depositDate, tenure) {
+  const date = new Date(depositDate);
+  date.setDate(date.getDate() + parseInt(tenure));
+  return date.toISOString();
+}, 
+
+      updateSearchResults() {
+        // Only update if we're on the search tab
+        if (this.state.activeTab !== 'search') return;
+        
+        const filteredCustomers = this.state.searchQuery 
+          ? this.state.customers.filter(c => 
+              c.name.toLowerCase().includes(this.state.searchQuery.toLowerCase()) ||
+              c.email.toLowerCase().includes(this.state.searchQuery.toLowerCase()) ||
+              c.phone.includes(this.state.searchQuery) ||
+              c.id.includes(this.state.searchQuery)
+            )
+          : this.state.customers;
+        
+        const searchResultsContainer = document.getElementById('search-results');
+        if (searchResultsContainer) {
+          searchResultsContainer.innerHTML = this.renderSearchResultsOnly(filteredCustomers);
+        }
+      },
+
+      updateTabContent() {
+        // Update tab buttons to show active state
+        const tabs = this.state.currentUser?.role === 'admin' 
+          ? ['dashboard', 'new-deposit', 'search', 'emails', 'admin', 'audit-log']
+          : ['dashboard', 'new-deposit', 'search', 'emails'];
+        
+        document.querySelectorAll('[data-action="setTab"]').forEach((btn) => {
+          const tabName = btn.dataset.tab;
+          if (tabName === this.state.activeTab) {
+            btn.className = 'px-6 py-3 font-medium capitalize whitespace-nowrap border-b-2 border-indigo-600 text-indigo-600';
+          } else {
+            btn.className = 'px-6 py-3 font-medium capitalize whitespace-nowrap text-gray-600 hover:text-gray-800';
+          }
+        });
+        
+        // Update only the tab content area
+        const tabContentContainer = document.querySelector('.tab-content');
+        if (tabContentContainer) {
+          tabContentContainer.innerHTML = this.renderTabContent();
+          tabContentContainer.scrollTop = 0; // scroll back to top on tab switch
+          
+          // If we switched to new-deposit tab, update maturity display
+          if (this.state.activeTab === 'new-deposit') {
+            this.updateMaturityDisplay();
+          }
+        }
+      }, 
+
+      showLoadingIndicator() {
+        document.getElementById('loading-indicator')?.classList.add('show');
+      },
+
+      hideLoadingIndicator() {
+        document.getElementById('loading-indicator')?.classList.remove('show');
+      },
+
+      render() {
+        if (!this.state.isAuthenticated) {
+          this.renderLogin();
+        } else {
+          this.renderApp();
+        }
+      },
+
+
+      renderLogin() {
+        document.getElementById('app').innerHTML = `
+          <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:#f5f7ff;">
+            <div style="background:white;border-radius:16px;box-shadow:0 8px 40px rgba(79,70,229,0.12);padding:40px 36px;width:100%;max-width:400px;animation:fadeUp .3s ease-out both;">
+              <div style="text-align:center;margin-bottom:32px;">
+                <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;">
+                  <img src="/images/logo.png" alt="IBILE Logo" style="width:40px;height:40px;object-fit:contain;border-radius:8px;">
+                  <span style="font-size:22px;font-weight:700;color:#111827;">IBILE MFB</span>
+                </div>
+                <div style="font-size:13px;color:#6b7280;">Fixed Deposit Automation System</div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:18px;">
+                <div>
+                  <label style="display:block;font-size:12px;font-weight:600;color:#6b7280;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;">Username</label>
+                  <input
+                    type="text"
+                    data-login-field="username"
+                    value="${this.state.loginForm.username}"
+                    style="width:100%;padding:10px 14px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:14px;color:#111827;background:#fff;outline:none;box-sizing:border-box;font-family:inherit;transition:border-color .15s,box-shadow .15s;"
+                    placeholder="Enter username"
+                    autofocus
+                    onfocus="this.style.borderColor='#4f46e5';this.style.boxShadow='0 0 0 3px rgba(79,70,229,.15)'"
+                    onblur="this.style.borderColor='#e5e7eb';this.style.boxShadow='none'"
+                  >
+                </div>
+
+                <div>
+                  <label style="display:block;font-size:12px;font-weight:600;color:#6b7280;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;">Password</label>
+                  <div style="position:relative;">
+                    <input
+                      type="password"
+                      id="login-password"
+                      data-login-field="password"
+                      value="${this.state.loginForm.password}"
+                      style="width:100%;padding:10px 44px 10px 14px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:14px;color:#111827;background:#fff;outline:none;box-sizing:border-box;font-family:inherit;transition:border-color .15s,box-shadow .15s;"
+                      placeholder="Enter password"
+                      onfocus="this.style.borderColor='#4f46e5';this.style.boxShadow='0 0 0 3px rgba(79,70,229,.15)'"
+                      onblur="this.style.borderColor='#e5e7eb';this.style.boxShadow='none'"
+                    >
+                    <button
+                      type="button"
+                      onclick="togglePasswordVisibility('login-password', this)"
+                      style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#9ca3af;padding:0;display:flex;"
+                      tabindex="-1"
+                    >
+                      <svg class="eye-open" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                      </svg>
+                      <svg class="eye-closed" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display:none;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  data-action="login"
+                  ${this.state.loading ? 'disabled' : ''}
+                  style="width:100%;padding:12px;background:linear-gradient(135deg,#4f46e5,#6366f1);color:white;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:opacity .15s,transform .12s;box-shadow:0 2px 8px rgba(79,70,229,.35);${this.state.loading ? 'opacity:.6;cursor:not-allowed;' : ''}"
+                  onmouseover="if(!this.disabled)this.style.opacity='.88'"
+                  onmouseout="this.style.opacity='1'"
+                >
+                  ${this.state.loading ? '⏳ Logging in...' : 'Login →'}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+      
+      
+      renderApp() {  
+          const tabs = this.state.currentUser?.role === 'admin' 
+           ? ['dashboard', 'new-deposit', 'search', 'emails', 'admin', 'audit-log']
+           : ['dashboard', 'new-deposit', 'search', 'emails'];
+
+          document.getElementById('app').innerHTML = `
+            <div class="max-w-7xl mx-auto app-outer">
+              <div class="bg-white rounded-lg shadow-lg p-6 app-header-card fade-in">
+               <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                      <img src="/images/logo.png" alt="IBILE Logo" class="h-12 w-12 object-contain">
+                      <div>
+                        <h1 class="text-3xl font-bold text-gray-800">IBILE Microfinance Bank</h1>
+                        <p class="text-gray-600 mt-1">Fixed Deposit Email Automation System</p>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                      <div class="text-right">
+                        <p class="text-sm text-gray-600">Logged in as</p>
+                        <p class="font-semibold text-gray-800">${this.state.currentUser?.username || 'User'}</p>
+                      </div>
+                      <button data-action="logout" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
+                        🚪 Logout
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div class="bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg p-4 text-white">
+                    <p class="text-blue-100 text-sm">Active Customers</p>
+                    <p class="text-3xl font-bold mt-1">${this.state.stats.totalCustomers || 0}</p>
+                  </div>
+                  <div class="bg-gradient-to-r from-green-500 to-green-600 rounded-lg p-4 text-white">
+                    <p class="text-green-100 text-sm">Emails Sent</p>
+                    <p class="text-3xl font-bold mt-1">${this.state.stats.totalEmails || 0}</p>
+                  </div>
+                  <div class="bg-gradient-to-r from-purple-500 to-purple-600 rounded-lg p-4 text-white">
+                    <p class="text-purple-100 text-sm">Total Deposits</p>
+                    <p class="text-3xl font-bold mt-1">₦${(this.state.stats.totalDeposits || 0).toLocaleString()}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-lg shadow-lg app-tab-bar">
+                <div class="flex border-b overflow-x-auto">
+                  ${tabs.map(tab => `
+                    <button data-action="setTab" data-tab="${tab}" 
+                      class="px-6 py-3 font-medium capitalize whitespace-nowrap ${this.state.activeTab === tab ? 'border-b-2 border-indigo-600 text-indigo-600' : 'text-gray-600 hover:text-gray-800'}">
+                      ${tab.replace('-', ' ')}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="tab-content-wrapper">
+                <div class="tab-content">
+                  ${this.renderTabContent()}
+                </div>
+              </div>
+            </div>
+          `;
+
+        if (this.state.activeTab === 'new-deposit') {
+          this.updateMaturityDisplay();
+        }
+      },
+
+      renderTabContent() {
+        const filteredCustomers = this.state.searchQuery 
+          ? this.state.customers.filter(c => 
+              c.name.toLowerCase().includes(this.state.searchQuery.toLowerCase()) ||
+              c.email.toLowerCase().includes(this.state.searchQuery.toLowerCase()) ||
+              c.phone.includes(this.state.searchQuery) ||
+              c.id.includes(this.state.searchQuery)
+            )
+          : this.state.customers;
+
+        switch(this.state.activeTab) {
+          case 'dashboard':
+            return this.renderDashboard();
+          case 'new-deposit':
+            return this.renderNewDeposit();
+          case 'search':
+            return this.renderSearch(filteredCustomers);
+          case 'emails':
+            return this.renderEmails();
+          case 'admin':
+            return this.renderAdminPanel();
+          case 'audit-log':
+            return this.renderAuditLog();
+          default:
+            return '';
+        }
+      },
+
+      renderAdminPanel() {
+        const users = Array.isArray(this.state.users) ? this.state.users : [];
+        
+        return `
+          <div class="space-y-6">
+            
+            <h2 class="text-2xl font-bold text-gray-800"> User Management</h2>
+          
+            <!-- Invite User by Email -->
+            <div class="p-6 bg-gradient-to-r from-teal-50 to-green-50 rounded-lg border-2 border-teal-200">
+              <h3 class="text-lg font-bold text-gray-800 mb-1">Invite New User by Email</h3>
+              <p class="text-sm text-gray-500 mb-4">Enter their name and email — they'll get a link to set their own password. No need to invent one for them!</p>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Full Name *</label>
+                  <input type="text" data-invite-field="name" value="${this.state.inviteFormData.name}"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                    placeholder="e.g. Fatima Bello">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Email Address *</label>
+                  <input type="email" data-invite-field="email" value="${this.state.inviteFormData.email}"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                    placeholder="fatima@example.com">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Role *</label>
+                  <select data-invite-field="role" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                    <option value="user" ${this.state.inviteFormData.role === 'user' ? 'selected' : ''}>User</option>
+                    <option value="admin" ${this.state.inviteFormData.role === 'admin' ? 'selected' : ''}>Admin</option>
+                  </select>
+                </div>
+              </div>
+              <button data-action="inviteUser" class="mt-4 px-6 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 font-medium transition-colors">
+                Send Invite Email
+              </button>
+            </div>
+
+            <!-- Create New User Form (Manual Fallback) -->
+            <div class="p-6 bg-gradient-to-r from-indigo-50 to-blue-50 rounded-lg border-2 border-indigo-200">
+              <h3 class="text-lg font-bold text-gray-800 mb-1"> Create User Manually</h3>
+              <p class="text-sm text-gray-500 mb-4">Use only as a fallback if email invite won't work. You'll need to share the password yourself.</p>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Username *</label>
+                  <input type="text" data-user-field="username" value="${this.state.userFormData.username}"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    placeholder="Enter username">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Email *</label>
+                  <input type="email" data-user-field="email" value="${this.state.userFormData.email}"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    placeholder="user@example.com">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Password *</label>
+                  <input type="password" data-user-field="password" value="${this.state.userFormData.password}"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    placeholder="Minimum 6 characters">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Role *</label>
+                  <select data-user-field="role" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    <option value="user" ${this.state.userFormData.role === 'user' ? 'selected' : ''}>User</option>
+                    <option value="admin" ${this.state.userFormData.role === 'admin' ? 'selected' : ''}>Admin</option>
+                  </select>
+                </div>
+              </div>
+              <button data-action="createUser" class="mt-4 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium transition-colors">
+                 Create User
+              </button>
+            </div>
+
+            <!-- All Users Table -->
+            <div>
+              <h3 class="text-lg font-bold text-gray-800 mb-4">📋 All Users (${users.length})</h3>
+              <div class="overflow-x-auto border border-gray-200 rounded-lg">
+                <table class="w-full">
+                  <thead>
+                    <tr class="bg-gray-50 border-b">
+                      <th class="text-left p-3 font-semibold text-gray-700">Username</th>
+                      <th class="text-left p-3 font-semibold text-gray-700">Email</th>
+                      <th class="text-left p-3 font-semibold text-gray-700">Role</th>
+                      <th class="text-left p-3 font-semibold text-gray-700">Created</th>
+                      <th class="text-left p-3 font-semibold text-gray-700">Last Login</th>
+                      <th class="text-center p-3 font-semibold text-gray-700">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${users.map(user => `
+                      <tr class="border-b hover:bg-gray-50 transition-colors">
+                        <td class="p-3">
+                          <div class="font-medium text-gray-800">${user.username}</div>
+                          ${user.id === this.state.currentUser?.id ? '<span class="text-xs text-green-600 font-medium">● You</span>' : ''}
+                        </td>
+                        <td class="p-3 text-gray-600">${user.email}</td>
+                        <td class="p-3">
+                          <span class="px-3 py-1 rounded-full text-xs font-medium ${user.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}">
+                            ${user.role === 'admin' ? ' Admin' : ' User'}
+                          </span>
+                        </td>
+                        <td class="p-3 text-sm text-gray-500">${new Date(user.createdAt).toLocaleDateString()}</td>
+                        <td class="p-3 text-sm text-gray-500">
+                          ${user.lastLogin ? `
+                            <span class="flex items-center gap-1">
+                              <span class="w-2 h-2 bg-green-500 rounded-full"></span>
+                              ${new Date(user.lastLogin).toLocaleDateString()}
+                            </span>
+                          ` : '<span class="text-gray-400">Never</span>'}
+                        </td>
+                        <td class="p-3">
+                          <div class="flex items-center justify-center gap-2">
+                            ${user.id !== this.state.currentUser?.id ? `
+                              <button data-action="resetPassword" data-user-id="${user.id}" data-username="${user.username}"
+                                class="px-3 py-1 bg-yellow-500 text-white rounded text-sm font-medium hover:bg-yellow-600 transition-colors">
+                                 Reset Password
+                              </button>
+                              <button data-action="deleteUser" data-user-id="${user.id}"
+                                class="px-3 py-1 bg-red-500 text-white rounded text-sm font-medium hover:bg-red-600 transition-colors">
+                                 Delete
+                              </button>
+                            ` : '<span class="text-gray-400 text-sm italic">Current User</span>'}
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      goToPage(section, page) {
+        this.state.pagination[section] = page;
+        // Only re-render the tab content, not the whole app
+        this.updateTabContent();
+        // Scroll tab content area to top smoothly
+        const tabEl = document.querySelector('.tab-content');
+        if (tabEl) tabEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      },
+
+      renderPagination(section, totalItems) {
+        const pageSize = this.state.pageSize;
+        const totalPages = Math.ceil(totalItems / pageSize);
+        const current = this.state.pagination[section] || 1;
+        if (totalPages <= 1) return '';
+
+        const start = (current - 1) * pageSize + 1;
+        const end = Math.min(current * pageSize, totalItems);
+
+        // Build page number buttons (show up to 5 around current)
+        let pages = [];
+        const delta = 2;
+        for (let i = Math.max(1, current - delta); i <= Math.min(totalPages, current + delta); i++) {
+          pages.push(i);
+        }
+
+        const btnBase = 'px-3 py-1 rounded-lg text-sm font-medium transition-colors';
+        const btnActive = 'bg-indigo-600 text-white';
+        const btnInactive = 'bg-white border border-gray-300 text-gray-600 hover:bg-gray-50';
+        const btnDisabled = 'bg-white border border-gray-200 text-gray-300 cursor-not-allowed';
+
+        return `
+          <div class="flex items-center justify-between mt-6 pt-4 border-t border-gray-200">
+            <p class="text-sm text-gray-500">Showing <strong>${start}–${end}</strong> of <strong>${totalItems}</strong></p>
+            <div class="flex items-center gap-1">
+              <button data-action="goToPage" data-section="${section}" data-page="${current - 1}"
+                class="${btnBase} ${current === 1 ? btnDisabled : btnInactive}"
+                ${current === 1 ? 'disabled' : ''}>← Prev</button>
+
+              ${pages[0] > 1 ? `<button data-action="goToPage" data-section="${section}" data-page="1" class="${btnBase} ${btnInactive}">1</button>${pages[0] > 2 ? '<span class="px-1 text-gray-400">…</span>' : ''}` : ''}
+
+              ${pages.map(p => `
+                <button data-action="goToPage" data-section="${section}" data-page="${p}"
+                  class="${btnBase} ${p === current ? btnActive : btnInactive}">${p}</button>
+              `).join('')}
+
+              ${pages[pages.length - 1] < totalPages ? `${pages[pages.length - 1] < totalPages - 1 ? '<span class="px-1 text-gray-400">…</span>' : ''}<button data-action="goToPage" data-section="${section}" data-page="${totalPages}" class="${btnBase} ${btnInactive}">${totalPages}</button>` : ''}
+
+              <button data-action="goToPage" data-section="${section}" data-page="${current + 1}"
+                class="${btnBase} ${current === totalPages ? btnDisabled : btnInactive}"
+                ${current === totalPages ? 'disabled' : ''}>Next →</button>
+            </div>
+          </div>
+        `;
+      },
+
+      renderDashboard() {
+  const sorted = [...this.state.customers].sort((a, b) => new Date(b.depositDate) - new Date(a.depositDate));
+  const page = this.state.pagination.dashboard || 1;
+  const pageSize = this.state.pageSize;
+  const paginated = sorted.slice((page - 1) * pageSize, page * pageSize);
+
+  return `
+    <h2 class="text-2xl font-bold text-gray-800 mb-4">Recent Deposits</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full">
+        <thead>
+          <tr class="bg-gray-50 border-b">
+            <th class="text-left p-3 font-semibold text-gray-700">Customer Name</th>
+            <th class="text-left p-3 font-semibold text-gray-700">Amount</th>
+            <th class="text-left p-3 font-semibold text-gray-700">Tenure</th>
+            <th class="text-left p-3 font-semibold text-gray-700">Deposit Date</th>
+            <th class="text-left p-3 font-semibold text-gray-700">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${paginated.map(customer => `
+            <tr class="border-b hover:bg-gray-50">
+              <td class="p-3">${customer.name}</td>
+              <td class="p-3">₦${parseFloat(customer.amount).toLocaleString()}</td>
+              <td class="p-3">${customer.tenure} days</td>
+              <td class="p-3">${new Date(customer.depositDate).toLocaleDateString()}</td>
+              <td class="p-3">
+                <span class="px-2 py-1 rounded-full text-xs font-medium ${customer.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}">
+                  ${customer.status}
+                </span>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+    ${this.renderPagination('dashboard', sorted.length)}
+  `;
+},
+      renderNewDeposit() {
+        return `
+          <h2 class="text-2xl font-bold text-gray-800 mb-4">Create New Fixed Deposit</h2>
+          <div class="max-w-2xl">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Customer Name *</label>
+                <input type="text" data-field="name" value="${this.state.formData.name}" 
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" 
+                  placeholder="John Doe">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Product Type *</label>
+                <select data-field="productType"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                  <option value="" ${this.state.formData.productType === '' ? 'selected' : ''} disabled>Select product type</option>
+                  <option value="IBILE Investment - Corporate"          ${this.state.formData.productType === 'IBILE Investment - Corporate'          ? 'selected' : ''}>IBILE Investment - Corporate</option>
+                  <option value="IBILE Investment - Individual"         ${this.state.formData.productType === 'IBILE Investment - Individual'         ? 'selected' : ''}>IBILE Investment - Individual</option>
+                  <option value="IBILE VAULT INVESTMENT - Corporate"         ${this.state.formData.productType === 'IBILE VAULT INVESTMENT - Corporate'         ? 'selected' : ''}>IBILE VAULT INVESTMENT - Corporate</option>
+                  <option value="IBILE VAULT INVESTMENT - Individual" ${this.state.formData.productType === 'IBILE VAULT INVESTMENT - Individual' ? 'selected' : ''}>IBILE VAULT INVESTMENT - Individual</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Email Address *</label>
+                <input type="email" data-field="email" value="${this.state.formData.email}"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" 
+                  placeholder="john@example.com">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Phone Number *</label>
+                <input type="tel" data-field="phone" value="${this.state.formData.phone}"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" 
+                  placeholder="+234 800 000 0000">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Deposit Amount (₦) *</label>
+                <input type="text" data-field="amount" value="${this.formatNumber(this.state.formData.amount)}"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" 
+                  placeholder="100,000">
+              </div>
+              <div class="col-span-2">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Customer Address</label>
+                <textarea data-field="address" rows="2"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" 
+                  placeholder="Full customer address (optional)">${this.state.formData.address}</textarea>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Start Date *</label>
+                <input type="date" data-field="depositDate" value="${this.state.formData.depositDate}"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Maturity Date *</label>
+                <input type="date" data-field="maturityDate" value="${this.state.formData.maturityDate}"
+                  min="${this.state.formData.depositDate || new Date().toISOString().split('T')[0]}"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  placeholder="Select maturity date">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Interest Rate (%) *</label>
+                <input type="number" data-field="rate" value="${this.state.formData.rate}" step="0.1"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" 
+                  placeholder="7.5">
+              </div>
+            </div>
+
+            <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+              <p class="text-sm font-semibold text-blue-900 mb-3">Automatic Reinvestment Options:</p>
+              <div class="space-y-2">
+                <label class="flex items-center cursor-pointer">
+                  <input type="checkbox" data-field="reinvestPrincipal" 
+                    class="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500" 
+                    ${this.state.formData.reinvestPrincipal ? 'checked' : ''}>
+                  <span class="ml-2 text-sm text-gray-700">Automatically reinvest just my principal</span>
+                </label>
+                <label class="flex items-center cursor-pointer">
+                  <input type="checkbox" data-field="reinvestBoth" 
+                    class="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
+                    ${this.state.formData.reinvestBoth ? 'checked' : ''}>
+                  <span class="ml-2 text-sm text-gray-700">Automatically reinvest both principal and interest</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="maturity-display"></div>
+
+            <button data-action="createDeposit" ${this.state.loading ? 'disabled' : ''} 
+              class="w-full mt-4 bg-indigo-600 text-white py-3 rounded-lg font-semibold hover:bg-indigo-700 disabled:opacity-50 transition-colors">
+              ${this.state.loading ? '⏳ Creating...' : 'Create Deposit & Send Email'}
+            </button>
+          </div>
+        `;
+      },
+
+      renderSearch(filteredCustomers) {
+        return `
+          <h2 class="text-2xl font-bold text-gray-800 mb-4">Search Customers</h2>
+          <div class="mb-6">
+            <input type="text" data-action="search" value="${this.state.searchQuery}" 
+              class="w-full px-4 py-3 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" 
+              placeholder="🔍 Search by name, email, phone, or ID...">
+          </div>
+
+          <div class="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+            <h3 class="font-semibold text-green-900 mb-3">Export to Excel / CSV</h3>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-3">
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Filter by Name</label>
+                <input type="text" data-export-filter="name" value="${this.state.exportFilters.name}"
+                  class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none"
+                  placeholder="e.g. John">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Status</label>
+                <select data-export-filter="status" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none">
+                  <option value="">All Statuses</option>
+                  <option value="active" ${this.state.exportFilters.status === 'active' ? 'selected' : ''}>Active</option>
+                  <option value="matured" ${this.state.exportFilters.status === 'matured' ? 'selected' : ''}>Matured</option>
+                  <option value="reinvested" ${this.state.exportFilters.status === 'reinvested' ? 'selected' : ''}>Reinvested</option>
+                  <option value="liquidated" ${this.state.exportFilters.status === 'liquidated' ? 'selected' : ''}>Liquidated</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Date From</label>
+                <input type="date" data-export-filter="dateFrom" value="${this.state.exportFilters.dateFrom}"
+                  class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Date To</label>
+                <input type="date" data-export-filter="dateTo" value="${this.state.exportFilters.dateTo}"
+                  class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none">
+              </div>
+            </div>
+            <button data-action="exportData"
+              class="px-5 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors text-sm">
+              Export (.csv)
+            </button>
+            <p class="text-xs text-gray-500 mt-2">Leave filters blank to export all deposits. Opens in Excel.</p>
+          </div>
+
+          <div id="search-results">
+            ${this.renderSearchResultsOnly(filteredCustomers)}
+          </div>
+        `;
+      },
+
+      renderSearchResultsOnly(filteredCustomers) {
+        if (filteredCustomers.length === 0 && this.state.searchQuery) {
+          return `<div class="text-center py-12 text-gray-500">No customers found matching "${this.state.searchQuery}"</div>`;
+        }
+
+        const sorted = [...filteredCustomers].sort((a, b) => new Date(b.depositDate) - new Date(a.depositDate));
+        const page = this.state.pagination.search || 1;
+        const pageSize = this.state.pageSize;
+        const paginated = sorted.slice((page - 1) * pageSize, page * pageSize);
+
+        const arrowSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+
+        return `
+          <div class="space-y-3">
+            ${paginated.map(c => {
+              const statusColors = {
+                'active': 'bg-green-100 text-green-700',
+                'matured': 'bg-gray-100 text-gray-700',
+                'reinvested': 'bg-blue-100 text-blue-700',
+                'liquidated': 'bg-red-100 text-red-700'
+              };
+              const statusColor = statusColors[c.status] || 'bg-gray-100 text-gray-700';
+              const cardId = `search-card-${c.id}`;
+
+              return `
+              <div class="border ${c.status === 'liquidated' ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-white'} rounded-lg px-4 pt-4 pb-3 hover:shadow-md transition-shadow">
+
+                <!-- ── Collapsed / always-visible summary row ── -->
+                <div class="flex items-center justify-between gap-3">
+                  <!-- Left: name + ID -->
+                  <div class="flex-1 min-w-0">
+                    <h3 class="text-base font-bold text-gray-800 truncate">${c.name}</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">ID: #${c.id} &nbsp;·&nbsp; ₦${parseFloat(c.amount).toLocaleString()} &nbsp;·&nbsp; Matures ${new Date(c.maturityDate).toLocaleDateString()}</p>
+                  </div>
+                  <!-- Right: status badge + action buttons + arrow -->
+                  <div class="flex items-center gap-2 flex-shrink-0">
+                    <span class="px-3 py-1 ${statusColor} rounded-full text-xs font-semibold">
+                      ${c.status.charAt(0).toUpperCase() + c.status.slice(1)}
+                    </span>
+                    ${c.status === 'active' ? `
+                    <button data-action="liquidate" data-customer-id="${c.id}" data-customer-name="${c.name}" data-customer-amount="${c.amount}" data-customer-maturity="${c.maturityDate}"
+                      class="px-3 py-1 bg-red-600 text-white text-xs font-semibold rounded-full hover:bg-red-700 transition-colors">
+                      Liquidate
+                    </button>` : ''}
+                    ${this.state.currentUser?.role === 'admin' ? `
+                    <button data-action="deleteDeposit" data-customer-id="${c.id}" data-customer-name="${c.name}" data-customer-amount="${c.amount}" data-customer-deposit="${c.depositDate}" data-customer-status="${c.status}"
+                      class="px-3 py-1 bg-gray-800 text-white text-xs font-semibold rounded-full hover:bg-black transition-colors">
+                       Delete
+                    </button>` : ''}
+                    <!-- Collapse toggle arrow -->
+                    <span class="collapse-arrow" data-action="toggleSearchCard" data-card-id="${cardId}" title="Show details">
+                      ${arrowSvg}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- ── Expandable detail section ── -->
+                <div id="${cardId}" class="search-card-details">
+                  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mb-3">
+                    <div><p class="text-gray-500">Email</p><p class="font-medium text-gray-800">${c.email}</p></div>
+                    <div><p class="text-gray-500">Phone</p><p class="font-medium text-gray-800">${c.phone}</p></div>
+                    <div><p class="text-gray-500">Amount</p><p class="font-medium text-gray-800">₦${parseFloat(c.amount).toLocaleString()}</p></div>
+                    <div><p class="text-gray-500">Tenure</p><p class="font-medium text-gray-800">${c.tenure} days</p></div>
+                  </div>
+                  <div class="text-sm mb-3">
+                    <p class="text-gray-500">Product Type</p><p class="font-medium text-gray-800">${c.productType || 'Fixed Deposit'}</p>
+                  </div>
+                  ${c.address ? `<div class="text-sm mb-3"><p class="text-gray-500">Address</p><p class="font-medium text-gray-800">${c.address}</p></div>` : ''}
+                  <div class="pt-3 border-t border-gray-200 flex justify-between flex-wrap gap-2">
+                    <div><p class="text-xs text-gray-500">Deposit Date</p><p class="text-sm font-medium">${new Date(c.depositDate).toLocaleDateString()}</p></div>
+                    <div><p class="text-xs text-gray-500">Maturity Date</p><p class="text-sm font-medium">${new Date(c.maturityDate).toLocaleDateString()}</p></div>
+                    <div><p class="text-xs text-gray-500">Maturity Amount</p><p class="text-sm font-bold text-green-600">₦${parseFloat(c.maturityAmount).toLocaleString()}</p></div>
+                    <div><p class="text-xs text-gray-500">Logged By</p><p class="text-sm font-medium text-indigo-600">${c.createdBy || '—'}</p></div>
+                  </div>
+                </div>
+
+              </div>
+            `}).join('')}
+          </div>
+          ${this.renderPagination('search', sorted.length)}
+        `;
+      },
+
+      renderAuditLog() {
+        const logs = Array.isArray(this.state.auditLogs) ? this.state.auditLogs : [];
+        const actionColors = {
+          'LOGIN': 'bg-blue-100 text-blue-700',
+          'LOGOUT': 'bg-gray-100 text-gray-700',
+          'CREATE_DEPOSIT': 'bg-green-100 text-green-700',
+          'CREATE_USER': 'bg-purple-100 text-purple-700',
+          'INVITE_USER': 'bg-indigo-100 text-indigo-700',
+          'ACCOUNT_CREATED_VIA_INVITE': 'bg-teal-100 text-teal-700',
+          'EXPORT_DATA': 'bg-yellow-100 text-yellow-700',
+          'LIQUIDATE_DEPOSIT': 'bg-red-100 text-red-700',
+          'DELETE_DEPOSIT': 'bg-red-200 text-red-800',
+        };
+        if (logs.length === 0) {
+          return '<h2 class=\"text-2xl font-bold text-gray-800 mb-4\">Audit Trail</h2><div class=\"text-center py-12 text-gray-400\">No audit activity recorded yet.</div>';
+        }
+        const page = this.state.pagination.auditLog || 1;
+        const pageSize = this.state.pageSize;
+        const paginated = logs.slice((page - 1) * pageSize, page * pageSize);
+        const rows = paginated.map(function(log) {
+          const color = actionColors[log.action] || 'bg-gray-100 text-gray-700';
+          let details = '';
+          try { details = log.details ? JSON.stringify(JSON.parse(log.details)).replace(/[{}\"]/g,'').replace(/,/g,' | ') : ''; } catch(e) {}
+          return '<div class=\"flex items-center gap-4 p-3 border border-gray-200 rounded-lg hover:bg-gray-50\">'            + '<span class=\"px-2 py-1 rounded text-xs font-bold ' + color + ' whitespace-nowrap\">' + log.action.replace(/_/g,' ') + '</span>'            + '<div class=\"flex-1 min-w-0\">'            + '<span class=\"font-medium text-gray-800\">' + log.username + '</span>'            + (details ? '<span class=\"text-gray-500 text-xs ml-2\">' + details + '</span>' : '')            + '</div>'            + '<span class=\"text-xs text-gray-400 whitespace-nowrap\">' + new Date(log.timestamp).toLocaleString() + '</span>'            + '</div>';
+        });
+        return '<h2 class=\"text-2xl font-bold text-gray-800 mb-2\">Audit Trail</h2>'          + '<p class=\"text-gray-500 text-sm mb-6\">Every important action, recorded with who did it and when.</p>'          + '<div class=\"space-y-2\">' + rows.join('') + '</div>'          + this.renderPagination('auditLog', logs.length);
+      },
+
+      renderEmails() {
+        const sorted = [...this.state.emailLogs].sort((a, b) => new Date(b.sentAt) - new Date(a.sentAt));
+        const page = this.state.pagination.emails || 1;
+        const pageSize = this.state.pageSize;
+        const paginated = sorted.slice((page - 1) * pageSize, page * pageSize);
+
+        return `
+          <h2 class="text-2xl font-bold text-gray-800 mb-4">Email Log History</h2>
+          <div class="space-y-3">
+            ${paginated.map(log => `
+              <div class="flex items-center justify-between border border-gray-200 rounded-lg p-4 hover:bg-gray-50">
+                <div class="flex items-center gap-4">
+                  <span class="text-2xl">${log.status === 'sent' ? '✅' : '❌'}</span>
+                  <div>
+                    <p class="font-medium text-gray-800">${log.customerName}</p>
+                    <p class="text-sm text-gray-600">${log.email}</p>
+                  </div>
+                </div>
+                <div class="text-right flex items-center gap-4">
+                  <div>
+                    <p class="text-sm font-medium text-gray-700 capitalize">${log.type.replace(/_/g, ' ')}</p>
+                    <p class="text-xs text-gray-500">${new Date(log.sentAt).toLocaleString()}</p>
+                  </div>
+                  ${log.pdfPath ? `
+                    <button data-action="downloadPdf" data-customer-id="${log.customerId}" class="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">
+                      ⬇ Download PDF
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+            `).join('')}
+            ${sorted.length === 0 ? '<div class="text-center py-12 text-gray-500">No emails sent yet</div>' : ''}
+          </div>
+          ${this.renderPagination('emails', sorted.length)}
+        `;
+      }
+    };
+
+    // ── Idle Timer ──────────────────────────────────────────
+    const IdleTimer = {
+      IDLE_WARN_MS:    5 * 60 * 1000,   // 5 min idle → show popup
+      COUNTDOWN_MS:    2 * 60 * 1000,   // 2 min to re-auth before auto-logout
+      warnTimer:       null,
+      countdownTimer:  null,
+      secondsLeft:     120,
+
+      start() {
+        this.resetWarnTimer();
+        // Any real activity resets the clock
+        ['mousemove','mousedown','keydown','scroll','touchstart','click'].forEach(evt => {
+          document.addEventListener(evt, () => this.onActivity(), { passive: true });
+        });
+      },
+
+      stop() {
+        clearTimeout(this.warnTimer);
+        clearInterval(this.countdownTimer);
+      },
+
+      onActivity() {
+        // Only reset if popup is NOT showing — don't hide it just because they moved the mouse
+        const overlay = document.getElementById('idle-overlay');
+        if (overlay && overlay.style.display === 'none') {
+          this.resetWarnTimer();
+        }
+      },
+
+      resetWarnTimer() {
+        clearTimeout(this.warnTimer);
+        this.warnTimer = setTimeout(() => this.showWarning(), this.IDLE_WARN_MS);
+      },
+
+      showWarning() {
+        const overlay = document.getElementById('idle-overlay');
+        if (!overlay || !App.state.isAuthenticated) return;
+        overlay.style.display = 'block';
+        // Reset input state
+        const input = document.getElementById('idle-password-input');
+        const err   = document.getElementById('idle-error');
+        if (input) { input.value = ''; input.type = 'password'; input.style.borderColor = '#e2e8f0'; }
+        if (err)   { err.style.display = 'none'; err.textContent = ''; }
+        const eyeBtn = document.getElementById('idle-eye-btn');
+        if (eyeBtn) eyeBtn.innerHTML = '&#x1F441;';
+        // Start countdown
+        this.secondsLeft = this.COUNTDOWN_MS / 1000;
+        this.updateCountdown();
+        clearInterval(this.countdownTimer);
+        this.countdownTimer = setInterval(() => {
+          this.secondsLeft--;
+          this.updateCountdown();
+          if (this.secondsLeft <= 0) {
+            clearInterval(this.countdownTimer);
+            this.forceLogout();
+          }
+        }, 1000);
+        // Focus password field after animation
+        setTimeout(() => { if (input) input.focus(); }, 400);
+      },
+
+      updateCountdown() {
+        const el = document.getElementById('idle-countdown');
+        if (!el) return;
+        const m = Math.floor(this.secondsLeft / 60);
+        const s = this.secondsLeft % 60;
+        el.textContent = m + ':' + (s < 10 ? '0' : '') + s;
+        // Turn red in last 30 seconds
+        el.style.color = this.secondsLeft <= 30 ? '#ef4444' : 'white';
+      },
+
+      async reAuthenticate() {
+        const input = document.getElementById('idle-password-input');
+        const err   = document.getElementById('idle-error');
+        const btn   = document.getElementById('idle-continue-btn');
+        const password = input ? input.value.trim() : '';
+
+        if (!password) {
+          this.showError('Please enter your password.');
+          return;
+        }
+
+        btn.textContent = 'Verifying...';
+        btn.disabled = true;
+
+        try {
+          const username = App.state.currentUser?.username;
+          const res = await fetch(API_URL + '/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+          });
+          const data = await res.json();
+
+          if (res.ok && data.token) {
+            // Success — update session token and dismiss popup
+            Auth.setToken(data.token);
+            Auth.setUser(data.user);
+            App.state.currentUser = data.user;
+            this.dismiss();
+          } else {
+            this.showError('Incorrect password. Try again.');
+            input.value = '';
+            input.focus();
+          }
+        } catch (e) {
+          this.showError('Connection error. Check your network.');
+        }
+
+        btn.textContent = 'Continue Working';
+        btn.disabled = false;
+      },
+
+      showError(msg) {
+        const err = document.getElementById('idle-error');
+        if (!err) return;
+        err.textContent = msg;
+        err.style.display = 'block';
+        // Shake the input
+        const input = document.getElementById('idle-password-input');
+        if (input) {
+          input.style.borderColor = '#ef4444';
+          input.style.animation = 'none';
+          setTimeout(() => { input.style.animation = 'idleShake 0.35s ease'; }, 10);
+        }
+      },
+
+      dismiss() {
+        const overlay = document.getElementById('idle-overlay');
+        if (overlay) overlay.style.display = 'none';
+        clearInterval(this.countdownTimer);
+        this.resetWarnTimer();
+      },
+
+      forceLogout() {
+        clearInterval(this.countdownTimer);
+        clearTimeout(this.warnTimer);
+        const overlay = document.getElementById('idle-overlay');
+        if (overlay) overlay.style.display = 'none';
+        App.logout();
+      },
+
+      toggleIdlePassword() {
+        const input  = document.getElementById('idle-password-input');
+        const eyeBtn = document.getElementById('idle-eye-btn');
+        if (!input) return;
+        if (input.type === 'password') {
+          input.type = 'text';
+          eyeBtn.innerHTML = '&#x1F648;'; // eyes covered = now visible
+        } else {
+          input.type = 'password';
+          eyeBtn.innerHTML = '&#x1F441;';
+        }
+      }
+    };
+
+    App.init();
+    // Start idle timer only when logged in
+    const _origLoadData = App.loadData.bind(App);
+    App.loadData = async function() {
+      await _origLoadData();
+      if (App.state.isAuthenticated) IdleTimer.start();
+    };
+    const _origLogout = App.logout.bind(App);
+    App.logout = async function() {
+      IdleTimer.stop();
+      await _origLogout();
+    };
+    if (App.state.isAuthenticated) IdleTimer.start();
+  </script>
+</body>
+</html>

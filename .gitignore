@@ -1,0 +1,14 @@
+#all env files
+.env
+
+#node modules   
+node_modules/
+
+#pdfs
+pdfs/
+
+#database files
+*.db
+
+#logs file
+*.log
